@@ -14,6 +14,8 @@
     <IsPackable>false</IsPackable>
     <Copyright>Copyright ©  2014</Copyright>
     <PlatformTarget>x64</PlatformTarget>
+    <!-- The snap7-based tests of all target frameworks use the same server port, so do not test them in parallel. -->
+    <TestTfmsInParallel>false</TestTfmsInParallel>
   </PropertyGroup>
   
   <ItemGroup>
