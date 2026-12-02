@@ -130,18 +130,28 @@ namespace S7.Net
             stream.Write(Word.ToByteArray((ushort)(count)));
             stream.Write(Word.ToByteArray((ushort)(db)));
             stream.WriteByte((byte)dataType);
-            var overflow = (int)(startByteAdr * 8 / 0xffffU); // handles words with address bigger than 8191
-            stream.WriteByte((byte)overflow);
             switch (dataType)
             {
                 case DataType.Timer:
                 case DataType.Counter:
-                    stream.Write(Word.ToByteArray((ushort)(startByteAdr)));
+                    WriteAddress(stream, startByteAdr);
                     break;
                 default:
-                    stream.Write(Word.ToByteArray((ushort)((startByteAdr) * 8)));
+                    WriteAddress(stream, startByteAdr * 8);
                     break;
             }
+        }
+
+        /// <summary>
+        /// Writes the 24 bit address of a request item in big-endian byte order.
+        /// </summary>
+        /// <param name="stream">The stream to write to.</param>
+        /// <param name="address">The bit address (byte address * 8 + bit number), or the number of a timer or counter.</param>
+        private static void WriteAddress(System.IO.MemoryStream stream, int address)
+        {
+            stream.WriteByte((byte)(address >> 16));
+            stream.WriteByte((byte)(address >> 8));
+            stream.WriteByte((byte)address);
         }
 
         /// <summary>
