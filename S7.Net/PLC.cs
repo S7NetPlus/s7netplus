@@ -25,6 +25,11 @@ namespace S7.Net
         /// </summary>
         public const int DefaultTimeout = 10_000;
 
+        /// <summary>
+        /// The highest byte address whose bit address (byte address * 8 + 7) fits in the 24 bit address of a request.
+        /// </summary>
+        private const int MaxByteAddress = 0x1FFFFF;
+
         private readonly TaskQueue queue = new TaskQueue();
 
         //TCP connection to device
@@ -233,6 +238,43 @@ namespace S7.Net
             // Odd length variables are 0-padded
             return dataItems.Select(di => VarTypeToByteLength(di.VarType, di.Count))
                 .Sum(len => (len & 1) == 1 ? len + 1 : len);
+        }
+
+        /// <summary>
+        /// Throws an <see cref="ArgumentOutOfRangeException"/> if the DB number or the range of bytes to access
+        /// can't be encoded in a request, instead of letting the request address another DB or address. The byte
+        /// count may be 0.
+        /// </summary>
+        /// <remarks>
+        /// The DB number is checked for every memory area. Timer and counter numbers are checked against the same
+        /// limit as byte addresses: read requests send them without the factor 8, write requests multiply them by 8
+        /// like byte addresses.
+        /// </remarks>
+        /// <param name="db">The DB number.</param>
+        /// <param name="startByteAdr">The address of the first byte to access.</param>
+        /// <param name="byteCount">The number of bytes to access, 0 or more.</param>
+        /// <param name="byteCountParamName">The name of the parameter that determines <paramref name="byteCount"/>.</param>
+        /// <param name="dataItemsParamName">The name of the parameter that holds the <see cref="DataItem"/>s, for values
+        /// that are taken from a <see cref="DataItem"/>. If set, it is reported for every error instead of
+        /// <paramref name="db"/>, <paramref name="startByteAdr"/> and <paramref name="byteCountParamName"/>.</param>
+        private static void AssertAddressInRange(int db, int startByteAdr, int byteCount,
+            string? byteCountParamName = null, string? dataItemsParamName = null)
+        {
+            if (db < 0 || db > ushort.MaxValue)
+                throw new ArgumentOutOfRangeException(dataItemsParamName ?? nameof(db), db,
+                    $"DB number '{db}' is outside the range 0 to {ushort.MaxValue}.");
+
+            if (startByteAdr < 0 || startByteAdr > MaxByteAddress)
+                throw new ArgumentOutOfRangeException(dataItemsParamName ?? nameof(startByteAdr), startByteAdr,
+                    $"Start byte address '{startByteAdr}' is outside the range 0 to {MaxByteAddress}.");
+
+            if (byteCount < 0)
+                throw new ArgumentOutOfRangeException(dataItemsParamName ?? byteCountParamName, byteCount,
+                    $"Byte count '{byteCount}' must not be negative.");
+
+            if (byteCount > MaxByteAddress + 1 - startByteAdr)
+                throw new ArgumentOutOfRangeException(dataItemsParamName ?? nameof(startByteAdr), startByteAdr,
+                    $"Accessing {byteCount} bytes from start byte address '{startByteAdr}' exceeds the maximum byte address {MaxByteAddress}.");
         }
 
         private static void AssertReadResponse(byte[] s7Data, int dataLength)

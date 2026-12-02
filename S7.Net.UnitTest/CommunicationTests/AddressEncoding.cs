@@ -244,6 +244,70 @@ public class AddressEncoding
         await Task.WhenAll(cs.Serve(out var port), Task.Run(() => Client(port)));
     }
 
+    [TestMethod, Timeout(1000)]
+    public async Task Read_Bytes_Highest_Db_And_Address()
+    {
+        var cs = new CommunicationSequence
+        {
+            ConnectionOpenTemplates.ConnectionRequestConfirm,
+            ConnectionOpenTemplates.CommunicationSetup,
+            ReadSingleByte("ff ff", "ff ff f8")
+        };
+
+        async Task Client(int port)
+        {
+            var conn = new Plc(IPAddress.Loopback.ToString(), port, new TsapPair(new Tsap(1, 2), new Tsap(3, 4)));
+            await conn.OpenAsync();
+            var bytes = await conn.ReadBytesAsync(DataType.DataBlock, 65535, 0x1FFFFF, 1);
+
+            CollectionAssert.AreEqual(new byte[] { 0x2a }, bytes);
+            conn.Close();
+        }
+
+        await Task.WhenAll(cs.Serve(out var port), Client(port));
+    }
+
+    [TestMethod, Timeout(1000)]
+    public async Task Write_Data_Item_Highest_Db_And_Address()
+    {
+        var cs = new CommunicationSequence
+        {
+            ConnectionOpenTemplates.ConnectionRequestConfirm,
+            ConnectionOpenTemplates.CommunicationSetup,
+            {
+                """
+                    // TPKT
+                    03 00 00 25
+
+                    // COTP
+                    02 f0 80
+
+                    // S7 write var, 1 item
+                    32 01 00 00 PDU1 PDU2 00 0e 00 06 05 01
+
+                    // Item: transport size BYTE, count 2, DB 65535, area DB, address 2097150.0
+                    12 0a 10 02 00 02 ff ff 84 ff ff f0
+
+                    // Data: transport size BYTE, 16 bits, value
+                    00 04 00 10 12 34
+                """,
+                WriteResponse
+            }
+        };
+
+        async Task Client(int port)
+        {
+            var conn = new Plc(IPAddress.Loopback.ToString(), port, new TsapPair(new Tsap(1, 2), new Tsap(3, 4)));
+            await conn.OpenAsync();
+            // Count 0 of VarType.Word is 0 bytes, but the request writes the 2 bytes of the value.
+            var dataItem = new DataItem { DataType = DataType.DataBlock, DB = 65535, StartByteAdr = 0x1FFFFE, VarType = VarType.Word, Count = 0, Value = (ushort)0x1234 };
+            await conn.WriteAsync(dataItem);
+            conn.Close();
+        }
+
+        await Task.WhenAll(cs.Serve(out var port), Client(port));
+    }
+
     /// <summary>
     /// Request and response for reading a single byte (value 0x2a) from a DB.
     /// </summary>
