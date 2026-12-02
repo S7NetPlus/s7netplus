@@ -313,6 +313,20 @@ namespace S7.Net
         }
 
         /// <summary>
+        /// Read the identification of the CPU, such as its module type name and serial number, from the
+        /// component identification in the system status list (SZL-ID 0x001C).
+        /// </summary>
+        /// <param name="cancellationToken">The token to monitor for cancellation requests. The default value is None.
+        /// Please note that cancellation is advisory/cooperative and will not lead to immediate cancellation in all cases.</param>
+        /// <returns>A task that represents the asynchronous operation, with its result set to the identification of the CPU on completion.</returns>
+        public async Task<CpuInfo> ReadCpuInfoAsync(CancellationToken cancellationToken = default)
+        {
+            var records = await ReadSzlAsync(CpuInfo.SzlId, CpuInfo.SzlIndex, cancellationToken).ConfigureAwait(false);
+
+            return CpuInfo.FromSzlRecords(records);
+        }
+
+        /// <summary>
         /// Read a partial list of the system status list (SZL). If the PLC sends the response in multiple
         /// fragments, the remaining fragments are requested until the last one is received.
         /// </summary>

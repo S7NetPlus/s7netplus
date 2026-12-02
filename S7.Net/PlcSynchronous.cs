@@ -493,6 +493,18 @@ namespace S7.Net
         }
 
         /// <summary>
+        /// Read the identification of the CPU, such as its module type name and serial number, from the
+        /// component identification in the system status list (SZL-ID 0x001C).
+        /// </summary>
+        /// <returns>The identification of the CPU.</returns>
+        public CpuInfo ReadCpuInfo()
+        {
+            var records = ReadSzl(CpuInfo.SzlId, CpuInfo.SzlIndex);
+
+            return CpuInfo.FromSzlRecords(records);
+        }
+
+        /// <summary>
         /// Read a partial list of the system status list (SZL). If the PLC sends the response in multiple
         /// fragments, the remaining fragments are requested until the last one is received.
         /// </summary>
