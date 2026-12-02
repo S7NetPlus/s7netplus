@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using S7.Net.Protocol;
+using S7.Net.Types;
 
 namespace S7.Net.UnitTest
 {
@@ -79,6 +80,38 @@ namespace S7.Net.UnitTest
                     Plc.ValidateResponseCode(entry.StatusCode);
                 }
             }
+        }
+
+        [TestMethod]
+        public void Serialization_GetWordAt()
+        {
+            var buffer = new byte[] { 0x00, 0x81, 0x04, 0x00 };
+
+            Assert.AreEqual((ushort)0x8104, Serialization.GetWordAt(buffer, 1));
+        }
+
+        [TestMethod]
+        public void S7WriteMultiple_ParseResponseReportsErrorClassAndCode()
+        {
+            // S7 ack data header with error class 0x81 and error code 0x04
+            var response = StringToByteArray("320300000000000000008104");
+            var dataItems = new[] { new DataItem() };
+
+            var e = Assert.ThrowsException<Exception>(() =>
+                S7WriteMultiple.ParseResponse(response, response.Length, dataItems));
+            StringAssert.Contains(e.Message, "33028"); // 0x8104
+        }
+
+        [TestMethod]
+        public void S7WriteMultiple_ParseResponseDetectsErrorWithErrorClassZero()
+        {
+            // S7 ack data header with error class 0x00 and error code 0x04, write var parameter, item result success
+            var response = StringToByteArray("3203000000000002000100040501ff");
+            var dataItems = new[] { new DataItem() };
+
+            var e = Assert.ThrowsException<Exception>(() =>
+                S7WriteMultiple.ParseResponse(response, response.Length, dataItems));
+            StringAssert.Contains(e.Message, "error 4.");
         }
     }
 
