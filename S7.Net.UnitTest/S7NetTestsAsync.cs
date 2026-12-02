@@ -1100,6 +1100,17 @@ namespace S7.Net.UnitTest
             await plc.ReadMultipleVarsAsync(dataItems, CancellationToken.None);
         }
 
+        [TestMethod]
+        public async Task Test_Async_ReadCpuInfo()
+        {
+            Assert.IsTrue(plc.IsConnected, "Before executing this test, the plc must be connected. Check constructor.");
+
+            var cpuInfo = await plc.ReadCpuInfoAsync();
+
+            Assert.IsFalse(string.IsNullOrEmpty(cpuInfo.ModuleTypeName), "ModuleTypeName");
+            Assert.IsFalse(string.IsNullOrEmpty(cpuInfo.SerialNumber), "SerialNumber");
+        }
+
         #endregion
     }
 }

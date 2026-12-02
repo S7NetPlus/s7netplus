@@ -1117,6 +1117,17 @@ namespace S7.Net.UnitTest
             Assert.AreEqual(test_value, test_value2, "Compare DateTimeLong Write/Read");
         }
 
+        [TestMethod]
+        public void T34_ReadCpuInfo()
+        {
+            Assert.IsTrue(plc.IsConnected, "Before executing this test, the plc must be connected. Check constructor.");
+
+            var cpuInfo = plc.ReadCpuInfo();
+
+            Assert.IsFalse(string.IsNullOrEmpty(cpuInfo.ModuleTypeName), "ModuleTypeName");
+            Assert.IsFalse(string.IsNullOrEmpty(cpuInfo.SerialNumber), "SerialNumber");
+        }
+
 #endregion
 
         #region Private methods
