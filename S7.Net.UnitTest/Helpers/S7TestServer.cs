@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.InteropServices;
 using Snap7;
 
 namespace S7.Net.UnitTest.Helpers
@@ -13,6 +14,19 @@ namespace S7.Net.UnitTest.Helpers
 
         private static S7Server.TSrvCallback TheEventCallBack; // <== Static var containig the callback
         private static S7Server.TSrvCallback TheReadCallBack; // <== Static var containig the callback
+
+        // The snap7 server keeps using the addresses of the registered buffers after RegisterArea
+        // returns, so the buffers must stay pinned. Otherwise the garbage collector can move them
+        // and the server reads and writes memory that belongs to other objects. Every call to
+        // Start registers the same buffers, so pin them once here; the handles are intentionally
+        // never freed.
+        static S7TestServer()
+        {
+            GCHandle.Alloc(DB1, GCHandleType.Pinned);
+            GCHandle.Alloc(DB2, GCHandleType.Pinned);
+            GCHandle.Alloc(DB3, GCHandleType.Pinned);
+            GCHandle.Alloc(DB4, GCHandleType.Pinned);
+        }
 
         // Here we use the callback to show the log, this is not the best choice since
         // the callback is synchronous with the client access, i.e. the server cannot
