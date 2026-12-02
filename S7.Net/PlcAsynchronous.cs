@@ -291,7 +291,7 @@ namespace S7.Net
             try
             {
                 var dataToSend = BuildReadRequestPackage(dataItems.Select(d => DataItem.GetDataItemAddress(d)).ToList());
-                var s7data = await RequestTsduAsync(dataToSend, cancellationToken);
+                var s7data = await RequestTsduAsync(dataToSend, cancellationToken).ConfigureAwait(false);
 
                 ValidateResponseCode((ReadWriteErrorCode)s7data[14]);
 
@@ -321,7 +321,7 @@ namespace S7.Net
         public async Task<System.DateTime> ReadClockAsync(CancellationToken cancellationToken = default)
         {
             var request = BuildClockReadRequest();
-            var response = await RequestTsduAsync(request, cancellationToken);
+            var response = await RequestTsduAsync(request, cancellationToken).ConfigureAwait(false);
 
             return ParseClockReadResponse(response);
         }
@@ -336,7 +336,7 @@ namespace S7.Net
         public async Task WriteClockAsync(System.DateTime value, CancellationToken cancellationToken = default)
         {
             var request = BuildClockWriteRequest(value);
-            var response = await RequestTsduAsync(request, cancellationToken);
+            var response = await RequestTsduAsync(request, cancellationToken).ConfigureAwait(false);
 
             ParseClockWriteResponse(response);
         }
@@ -350,7 +350,7 @@ namespace S7.Net
         public async Task<byte> ReadStatusAsync(CancellationToken cancellationToken = default)
         {
             var dataToSend = BuildSzlReadRequestPackage(0x0424, 0);
-            var s7data = await RequestTsduAsync(dataToSend, cancellationToken);
+            var s7data = await RequestTsduAsync(dataToSend, cancellationToken).ConfigureAwait(false);
 
             return (byte) (s7data[37] & 0x0f);
         }
@@ -518,7 +518,7 @@ namespace S7.Net
         {
             var dataToSend = BuildReadRequestPackage(new[] { new DataItemAddress(dataType, db, startByteAdr, buffer.Length) });
 
-            var s7data = await RequestTsduAsync(dataToSend, cancellationToken);
+            var s7data = await RequestTsduAsync(dataToSend, cancellationToken).ConfigureAwait(false);
             AssertReadResponse(s7data, buffer.Length);
 
             s7data.AsSpan(18, buffer.Length).CopyTo(buffer.Span);
