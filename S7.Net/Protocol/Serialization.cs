@@ -8,7 +8,7 @@ namespace S7.Net.Protocol
     {
         public static ushort GetWordAt(IList<byte> buf, int index)
         {
-            return (ushort)((buf[index] << 8) + buf[index]);
+            return (ushort)((buf[index] << 8) + buf[index + 1]);
         }
 
         public static byte[] SerializeDataItem(DataItem dataItem)
