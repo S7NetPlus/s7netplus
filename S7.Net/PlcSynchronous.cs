@@ -493,6 +493,31 @@ namespace S7.Net
         }
 
         /// <summary>
+        /// Read a partial list of the system status list (SZL). If the PLC sends the response in multiple
+        /// fragments, the remaining fragments are requested until the last one is received.
+        /// </summary>
+        /// <remarks>
+        /// The number of data records received must match the record count in the SZL header. Some CPUs send
+        /// 0xFFFF as the record count of a fragmented response, then the records are counted instead. Partial
+        /// lists that only return the SZL header (SZL-ID 0x0Fxx) are not supported.
+        /// </remarks>
+        /// <param name="szlId">The SZL-ID of the partial list.</param>
+        /// <param name="szlIndex">The index of the partial list.</param>
+        /// <returns>The data records of the partial list.</returns>
+        internal byte[][] ReadSzl(ushort szlId, ushort szlIndex)
+        {
+            var response = new SzlResponse(szlId, szlIndex);
+            response.AddFragment(RequestTsdu(BuildSzlReadRequestPackage(szlId, szlIndex)));
+
+            while (!response.IsComplete)
+            {
+                response.AddFragment(RequestTsdu(BuildSzlContinuationRequest(response.SequenceNumber)));
+            }
+
+            return response.GetRecords();
+        }
+
+        /// <summary>
         /// Read the PLC clock value.
         /// </summary>
         /// <returns>The current PLC time.</returns>
