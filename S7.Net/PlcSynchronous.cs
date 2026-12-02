@@ -210,10 +210,9 @@ namespace S7.Net
             int localIndex = 0;
             while (value.Length > 0)
             {
-                //TODO: Figure out how to use MaxPDUSize here
-                //Snap7 seems to choke on PDU sizes above 256 even if snap7
-                //replies with bigger PDU size in connection setup.
-                var maxToWrite = Math.Min(value.Length, MaxPDUSize - 28);//TODO tested only when the MaxPDUSize is 480
+                // The S7 PDU of a write request adds 28 bytes to the data: S7 header (10), parameter (14)
+                // and data item header (4). TPKT (4) and COTP (3) do not count towards the PDU size.
+                var maxToWrite = Math.Min(value.Length, MaxPDUSize - 28);
                 WriteBytesWithASingleRequest(dataType, db, startByteAdr + localIndex, value.Slice(0, maxToWrite));
                 value = value.Slice(maxToWrite);
                 localIndex += maxToWrite;

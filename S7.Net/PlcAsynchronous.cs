@@ -387,7 +387,9 @@ namespace S7.Net
             int localIndex = 0;
             while (value.Length > 0)
             {
-                var maxToWrite = (int)Math.Min(value.Length, MaxPDUSize - 35);
+                // The S7 PDU of a write request adds 28 bytes to the data: S7 header (10), parameter (14)
+                // and data item header (4). TPKT (4) and COTP (3) do not count towards the PDU size.
+                var maxToWrite = (int)Math.Min(value.Length, MaxPDUSize - 28);
                 await WriteBytesWithASingleRequestAsync(dataType, db, startByteAdr + localIndex, value.Slice(0, maxToWrite), cancellationToken).ConfigureAwait(false);
                 value = value.Slice(maxToWrite);
                 localIndex += maxToWrite;
