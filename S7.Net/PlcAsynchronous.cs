@@ -108,6 +108,8 @@ namespace S7.Net
         /// <returns>Returns the bytes in an array</returns>
         public async Task<byte[]> ReadBytesAsync(DataType dataType, int db, int startByteAdr, int count, CancellationToken cancellationToken = default)
         {
+            AssertAddressInRange(db, startByteAdr, count, nameof(count));
+
             var resultBytes = new byte[count];
 
             await ReadBytesAsync(resultBytes, dataType, db, startByteAdr, cancellationToken).ConfigureAwait(false);
@@ -128,6 +130,8 @@ namespace S7.Net
         /// <returns>Returns the bytes in an array</returns>
         public async Task ReadBytesAsync(Memory<byte> buffer, DataType dataType, int db, int startByteAdr, CancellationToken cancellationToken = default)
         {
+            AssertAddressInRange(db, startByteAdr, buffer.Length, nameof(buffer));
+
             int index = 0;
             while (buffer.Length > 0)
             {
@@ -284,6 +288,9 @@ namespace S7.Net
         /// Please note that cancellation is advisory/cooperative and will not lead to immediate cancellation in all cases.</param>
         public async Task<List<DataItem>> ReadMultipleVarsAsync(List<DataItem> dataItems, CancellationToken cancellationToken = default)
         {
+            foreach (var dataItem in dataItems)
+                AssertAddressInRange(dataItem.DB, dataItem.StartByteAdr, VarTypeToByteLength(dataItem.VarType, dataItem.Count), dataItemsParamName: nameof(dataItems));
+
             //Snap7 seems to choke on PDU sizes above 256 even if snap7
             //replies with bigger PDU size in connection setup.
             AssertPduSizeForRead(dataItems);
@@ -384,6 +391,8 @@ namespace S7.Net
         /// <returns>A task that represents the asynchronous write operation.</returns>
         public async Task WriteBytesAsync(DataType dataType, int db, int startByteAdr, ReadOnlyMemory<byte> value, CancellationToken cancellationToken = default)
         {
+            AssertAddressInRange(db, startByteAdr, value.Length, nameof(value));
+
             int localIndex = 0;
             while (value.Length > 0)
             {
@@ -407,6 +416,8 @@ namespace S7.Net
         /// <returns>A task that represents the asynchronous write operation.</returns>
         public async Task WriteBitAsync(DataType dataType, int db, int startByteAdr, int bitAdr, bool value, CancellationToken cancellationToken = default)
         {
+            AssertAddressInRange(db, startByteAdr, 1);
+
             if (bitAdr < 0 || bitAdr > 7)
                 throw new InvalidAddressException(string.Format("Addressing Error: You can only reference bitwise locations 0-7. Address {0} is invalid", bitAdr));
 
@@ -532,6 +543,10 @@ namespace S7.Net
         /// <returns>Task that completes when response from PLC is parsed.</returns>
         public async Task WriteAsync(params DataItem[] dataItems)
         {
+            // The request writes the serialized value, which can be longer or shorter than VarType and Count suggest.
+            foreach (var dataItem in dataItems)
+                AssertAddressInRange(dataItem.DB, dataItem.StartByteAdr, Serialization.SerializeDataItem(dataItem).Length, dataItemsParamName: nameof(dataItems));
+
             AssertPduSizeForWrite(dataItems);
 
             var message = new ByteArray();
