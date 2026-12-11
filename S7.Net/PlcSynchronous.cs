@@ -493,6 +493,63 @@ namespace S7.Net
         }
 
         /// <summary>
+        /// Read the identification of the CPU, such as its module type name and serial number, from the
+        /// component identification in the system status list (SZL-ID 0x001C).
+        /// </summary>
+        /// <remarks>
+        /// If the CPU sends the component identification in several fragments, each fragment is requested
+        /// separately, so a call can send several requests. Other requests to this <see cref="Plc"/> may be
+        /// processed between them.
+        /// </remarks>
+        /// <returns>The identification of the CPU. A property is <see langword="null"/> if the CPU did not return
+        /// the data record it is read from.</returns>
+        /// <exception cref="PlcException">The PLC is not connected (<see cref="ErrorCode.ConnectionError"/>); the PLC
+        /// rejected the request, the connection failed or the response could not be read (<see cref="ErrorCode.ReadData"/>);
+        /// or the data in the response does not match its lengths and counts (<see cref="ErrorCode.WrongNumberReceivedBytes"/>).</exception>
+        public CpuInfo ReadCpuInfo()
+        {
+            var records = ReadSzl(CpuInfo.SzlId, CpuInfo.SzlIndex);
+
+            return CpuInfo.FromSzlRecords(records);
+        }
+
+        /// <summary>
+        /// Read a partial list of the system status list (SZL). If the PLC sends the response in multiple
+        /// fragments, the remaining fragments are requested until the last one is received.
+        /// </summary>
+        /// <remarks>
+        /// The number of data records received must match the record count in the SZL header. Some CPUs send
+        /// 0xFFFF as the record count of a fragmented response, then the records are counted instead. Partial
+        /// lists that only return the SZL header (SZL-ID 0x0Fxx) are not supported.
+        /// </remarks>
+        /// <param name="szlId">The SZL-ID of the partial list.</param>
+        /// <param name="szlIndex">The index of the partial list.</param>
+        /// <returns>The data records of the partial list.</returns>
+        internal byte[][] ReadSzl(ushort szlId, ushort szlIndex)
+        {
+            var response = new SzlResponse(szlId, szlIndex);
+            try
+            {
+                response.AddFragment(RequestTsdu(BuildSzlReadRequestPackage(szlId, szlIndex)));
+
+                while (!response.IsComplete)
+                {
+                    response.AddFragment(RequestTsdu(BuildSzlContinuationRequest(response.SequenceNumber)));
+                }
+            }
+            catch (PlcException)
+            {
+                throw;
+            }
+            catch (Exception exc)
+            {
+                throw new PlcException(ErrorCode.ReadData, exc);
+            }
+
+            return response.GetRecords();
+        }
+
+        /// <summary>
         /// Read the PLC clock value.
         /// </summary>
         /// <returns>The current PLC time.</returns>

@@ -313,6 +313,74 @@ namespace S7.Net
         }
 
         /// <summary>
+        /// Read the identification of the CPU, such as its module type name and serial number, from the
+        /// component identification in the system status list (SZL-ID 0x001C).
+        /// </summary>
+        /// <remarks>
+        /// If the CPU sends the component identification in several fragments, each fragment is requested
+        /// separately, so a call can send several requests. Other requests to this <see cref="Plc"/> may be
+        /// processed between them.
+        /// </remarks>
+        /// <param name="cancellationToken">The token to monitor for cancellation requests. The default value is None.
+        /// Please note that cancellation is advisory/cooperative and will not lead to immediate cancellation in all cases.
+        /// If a request is pending when the token is canceled, the connection is closed.</param>
+        /// <returns>A task that represents the asynchronous operation, with its result set to the identification of the CPU on completion.
+        /// A property of the result is <see langword="null"/> if the CPU did not return the data record it is read from.</returns>
+        /// <exception cref="PlcException">The PLC is not connected (<see cref="ErrorCode.ConnectionError"/>); the PLC
+        /// rejected the request, the connection failed or the response could not be read (<see cref="ErrorCode.ReadData"/>);
+        /// or the data in the response does not match its lengths and counts (<see cref="ErrorCode.WrongNumberReceivedBytes"/>).</exception>
+        /// <exception cref="OperationCanceledException">The operation was canceled through <paramref name="cancellationToken"/>.</exception>
+        public async Task<CpuInfo> ReadCpuInfoAsync(CancellationToken cancellationToken = default)
+        {
+            var records = await ReadSzlAsync(CpuInfo.SzlId, CpuInfo.SzlIndex, cancellationToken).ConfigureAwait(false);
+
+            return CpuInfo.FromSzlRecords(records);
+        }
+
+        /// <summary>
+        /// Read a partial list of the system status list (SZL). If the PLC sends the response in multiple
+        /// fragments, the remaining fragments are requested until the last one is received.
+        /// </summary>
+        /// <remarks>
+        /// The number of data records received must match the record count in the SZL header. Some CPUs send
+        /// 0xFFFF as the record count of a fragmented response, then the records are counted instead. Partial
+        /// lists that only return the SZL header (SZL-ID 0x0Fxx) are not supported.
+        /// </remarks>
+        /// <param name="szlId">The SZL-ID of the partial list.</param>
+        /// <param name="szlIndex">The index of the partial list.</param>
+        /// <param name="cancellationToken">The token to monitor for cancellation requests.</param>
+        /// <returns>A task that represents the asynchronous operation, with its result set to the data records of the partial list.</returns>
+        internal async Task<byte[][]> ReadSzlAsync(ushort szlId, ushort szlIndex, CancellationToken cancellationToken = default)
+        {
+            var response = new SzlResponse(szlId, szlIndex);
+            try
+            {
+                response.AddFragment(await RequestTsduAsync(BuildSzlReadRequestPackage(szlId, szlIndex), cancellationToken)
+                    .ConfigureAwait(false));
+
+                while (!response.IsComplete)
+                {
+                    response.AddFragment(await RequestTsduAsync(BuildSzlContinuationRequest(response.SequenceNumber),
+                        cancellationToken).ConfigureAwait(false));
+                }
+            }
+            catch (PlcException)
+            {
+                throw;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exc)
+            {
+                throw new PlcException(ErrorCode.ReadData, exc);
+            }
+
+            return response.GetRecords();
+        }
+
+        /// <summary>
         /// Read the PLC clock value.
         /// </summary>
         /// <param name="cancellationToken">The token to monitor for cancellation requests. The default value is None.
