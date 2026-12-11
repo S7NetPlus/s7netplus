@@ -31,6 +31,9 @@ namespace S7.Net
         /// Reads a number of bytes from a DB starting from a specified index. This handles more than 200 bytes with multiple requests.
         /// If the read was not successful, check LastErrorCode or LastErrorString.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="db"/> is not between 0 and 65535 (for every memory
+        /// area type), <paramref name="startByteAdr"/> is not between 0 and 2097151, <paramref name="count"/> is negative, or the
+        /// bytes to read end after byte address 2097151. The check runs before any request is sent.</exception>
         /// <param name="dataType">Data type of the memory area, can be DB, Timer, Counter, Merker(Memory), Input, Output.</param>
         /// <param name="db">Address of the memory area (if you want to read DB1, this is set to 1). This must be set also for other memory area types: counters, timers,etc.</param>
         /// <param name="startByteAdr">Start byte address. If you want to read DB1.DBW200, this is 200.</param>
@@ -38,6 +41,8 @@ namespace S7.Net
         /// <returns>Returns the bytes in an array</returns>
         public byte[] ReadBytes(DataType dataType, int db, int startByteAdr, int count)
         {
+            AssertAddressInRange(db, startByteAdr, count, nameof(count));
+
             var result = new byte[count];
 
             ReadBytes(result, dataType, db, startByteAdr);
@@ -49,6 +54,10 @@ namespace S7.Net
         /// Reads a number of bytes from a DB starting from a specified index. This handles more than 200 bytes with multiple requests.
         /// If the read was not successful, check LastErrorCode or LastErrorString.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="db"/> is not between 0 and 65535 (for every memory
+        /// area type), <paramref name="startByteAdr"/> is not between 0 and 2097151, or the bytes to read end after byte address
+        /// 2097151.
+        /// The check runs before any request is sent.</exception>
         /// <param name="buffer">Buffer to receive the read bytes. The <see cref="Span{T}.Length"/> determines the number of bytes to read.</param>
         /// <param name="dataType">Data type of the memory area, can be DB, Timer, Counter, Merker(Memory), Input, Output.</param>
         /// <param name="db">Address of the memory area (if you want to read DB1, this is set to 1). This must be set also for other memory area types: counters, timers,etc.</param>
@@ -56,6 +65,8 @@ namespace S7.Net
         /// <returns>Returns the bytes in an array</returns>
         public void ReadBytes(Span<byte> buffer, DataType dataType, int db, int startByteAdr)
         {
+            AssertAddressInRange(db, startByteAdr, buffer.Length, nameof(buffer));
+
             int index = 0;
             while (buffer.Length > 0)
             {
@@ -188,6 +199,10 @@ namespace S7.Net
         /// Write a number of bytes from a DB starting from a specified index. This handles more than 200 bytes with multiple requests.
         /// If the write was not successful, check LastErrorCode or LastErrorString.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="db"/> is not between 0 and 65535 (for every memory
+        /// area type), <paramref name="startByteAdr"/> is not between 0 and 2097151, or the bytes to write end after byte address
+        /// 2097151.
+        /// The check runs before any request is sent.</exception>
         /// <param name="dataType">Data type of the memory area, can be DB, Timer, Counter, Merker(Memory), Input, Output.</param>
         /// <param name="db">Address of the memory area (if you want to read DB1, this is set to 1). This must be set also for other memory area types: counters, timers,etc.</param>
         /// <param name="startByteAdr">Start byte address. If you want to write DB1.DBW200, this is 200.</param>
@@ -201,12 +216,18 @@ namespace S7.Net
         /// Write a number of bytes from a DB starting from a specified index. This handles more than 200 bytes with multiple requests.
         /// If the write was not successful, check LastErrorCode or LastErrorString.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="db"/> is not between 0 and 65535 (for every memory
+        /// area type), <paramref name="startByteAdr"/> is not between 0 and 2097151, or the bytes to write end after byte address
+        /// 2097151.
+        /// The check runs before any request is sent.</exception>
         /// <param name="dataType">Data type of the memory area, can be DB, Timer, Counter, Merker(Memory), Input, Output.</param>
         /// <param name="db">Address of the memory area (if you want to read DB1, this is set to 1). This must be set also for other memory area types: counters, timers,etc.</param>
         /// <param name="startByteAdr">Start byte address. If you want to write DB1.DBW200, this is 200.</param>
         /// <param name="value">Bytes to write. If more than 200, multiple requests will be made.</param>
         public void WriteBytes(DataType dataType, int db, int startByteAdr, ReadOnlySpan<byte> value)
         {
+            AssertAddressInRange(db, startByteAdr, value.Length, nameof(value));
+
             int localIndex = 0;
             while (value.Length > 0)
             {
@@ -223,6 +244,9 @@ namespace S7.Net
         /// <summary>
         /// Write a single bit from a DB with the specified index.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="db"/> is not between 0 and 65535 (for every memory
+        /// area type), or <paramref name="startByteAdr"/> is not between 0 and 2097151. The check runs before the request
+        /// is sent.</exception>
         /// <param name="dataType">Data type of the memory area, can be DB, Timer, Counter, Merker(Memory), Input, Output.</param>
         /// <param name="db">Address of the memory area (if you want to read DB1, this is set to 1). This must be set also for other memory area types: counters, timers,etc.</param>
         /// <param name="startByteAdr">Start byte address. If you want to write DB1.DBW200, this is 200.</param>
@@ -230,6 +254,8 @@ namespace S7.Net
         /// <param name="value">Bytes to write. If more than 200, multiple requests will be made.</param>
         public void WriteBit(DataType dataType, int db, int startByteAdr, int bitAdr, bool value)
         {
+            AssertAddressInRange(db, startByteAdr, 1);
+
             if (bitAdr < 0 || bitAdr > 7)
                 throw new InvalidAddressException(string.Format("Addressing Error: You can only reference bitwise locations 0-7. Address {0} is invalid", bitAdr));
 
@@ -239,6 +265,9 @@ namespace S7.Net
         /// <summary>
         /// Write a single bit to a DB with the specified index.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="db"/> is not between 0 and 65535 (for every memory
+        /// area type), or <paramref name="startByteAdr"/> is not between 0 and 2097151. The check runs before the request
+        /// is sent.</exception>
         /// <param name="dataType">Data type of the memory area, can be DB, Timer, Counter, Merker(Memory), Input, Output.</param>
         /// <param name="db">Address of the memory area (if you want to write DB1, this is set to 1). This must be set also for other memory area types: counters, timers,etc.</param>
         /// <param name="startByteAdr">Start byte address. If you want to write DB1.DBW200, this is 200.</param>
@@ -347,9 +376,16 @@ namespace S7.Net
         /// Write DataItem(s) to the PLC. Throws an exception if the response is invalid
         /// or when the PLC reports errors for item(s) written.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">The DB number of an item is not between 0 and 65535 (for every
+        /// memory area type), its start byte address is not between 0 and 2097151, or the bytes of its serialized value end
+        /// after byte address 2097151. The check runs before any request is sent.</exception>
         /// <param name="dataItems">The DataItem(s) to write to the PLC.</param>
         public void Write(params DataItem[] dataItems)
         {
+            // The request writes the serialized value, which can be longer or shorter than VarType and Count suggest.
+            foreach (var dataItem in dataItems)
+                AssertAddressInRange(dataItem.DB, dataItem.StartByteAdr, Serialization.SerializeDataItem(dataItem).Length, dataItemsParamName: nameof(dataItems));
+
             AssertPduSizeForWrite(dataItems);
 
             var message = new ByteArray();
@@ -395,9 +431,7 @@ namespace S7.Net
             package.Write(Word.ToByteArray((ushort)varCount));
             package.Write(Word.ToByteArray((ushort)(db)));
             package.WriteByte((byte)dataType);
-            var overflow = (int)(startByteAdr * 8 / 0xffffU); // handles words with address bigger than 8191
-            package.WriteByte((byte)overflow);
-            package.Write(Word.ToByteArray((ushort)(startByteAdr * 8)));
+            WriteAddress(package, startByteAdr * 8);
             package.Write(new byte[] { 0, 4 });
             package.Write(Word.ToByteArray((ushort)(varCount * 8)));
 
@@ -428,9 +462,7 @@ namespace S7.Net
             package.Write(Word.ToByteArray((ushort)varCount));
             package.Write(Word.ToByteArray((ushort)(db)));
             package.WriteByte((byte)dataType);
-            var overflow = (int)(startByteAdr * 8 / 0xffffU); // handles words with address bigger than 8191
-            package.WriteByte((byte)overflow);
-            package.Write(Word.ToByteArray((ushort)(startByteAdr * 8 + bitAdr)));
+            WriteAddress(package, startByteAdr * 8 + bitAdr);
             package.Write(new byte[] { 0, 0x03 }); //ending 0x03 is used for writing a sinlge bit
             package.Write(Word.ToByteArray((ushort)(varCount)));
 
@@ -462,9 +494,16 @@ namespace S7.Net
         /// If you don't want the conversion, just create a dataItem of bytes.
         /// The number of DataItems as well as the total size of the requested data can not exceed a certain limit (protocol restriction).
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">The DB number of an item is not between 0 and 65535 (for every
+        /// memory area type), its start byte address is not between 0 and 2097151, the number of bytes derived from its
+        /// <see cref="DataItem.VarType"/> and <see cref="DataItem.Count"/> is negative, or its bytes end after byte address 2097151. The check runs before
+        /// any request is sent.</exception>
         /// <param name="dataItems">List of dataitems that contains the list of variables that must be read.</param>
         public void ReadMultipleVars(List<DataItem> dataItems)
         {
+            foreach (var dataItem in dataItems)
+                AssertAddressInRange(dataItem.DB, dataItem.StartByteAdr, VarTypeToByteLength(dataItem.VarType, dataItem.Count), dataItemsParamName: nameof(dataItems));
+
             AssertPduSizeForRead(dataItems);
 
             try
