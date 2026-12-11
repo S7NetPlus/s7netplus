@@ -520,12 +520,16 @@ namespace S7.Net
         /// Read the current status from the PLC. A value of 0x08 indicates the PLC is in run status, regardless of the PLC type.
         /// </summary>
         /// <returns>The current PLC status.</returns>
+        /// <exception cref="PlcException">The PLC is not connected (<see cref="ErrorCode.ConnectionError"/>); the PLC
+        /// rejected the request or replied with an unexpected message type (<see cref="ErrorCode.ReadData"/>); or the
+        /// response is too short to contain the status (<see cref="ErrorCode.WrongNumberReceivedBytes"/>). Errors of the
+        /// connection itself, such as an <see cref="System.IO.IOException"/>, are passed on unchanged.</exception>
         public byte ReadStatus()
         {
             var dataToSend = BuildSzlReadRequestPackage(0x0424, 0);
             var s7data = RequestTsdu(dataToSend);
 
-            return (byte) (s7data[37] & 0x0f);
+            return ParseStatusReadResponse(s7data);
         }
 
         private byte[] RequestTsdu(byte[] requestData) => RequestTsdu(requestData, 0, requestData.Length);

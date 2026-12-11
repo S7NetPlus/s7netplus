@@ -366,5 +366,45 @@ namespace S7.Net
 
             return stream.ToArray();
         }
+
+        private static byte ParseStatusReadResponse(byte[] s7data)
+        {
+            const byte s7MessageTypeAck = 0x02;
+            const byte s7MessageTypeAckData = 0x03;
+            const byte s7MessageTypeUserData = 0x07;
+            const int headerErrorClassOffset = 10;
+            const int headerErrorCodeOffset = 11;
+            // The status is in the fourth byte of the first SZL data record.
+            const int statusOffset = 37;
+
+            PlcException NotEnoughBytes() =>
+                new PlcException(ErrorCode.WrongNumberReceivedBytes,
+                    $"Received {s7data.Length} bytes: '{System.BitConverter.ToString(s7data)}', expected at least {statusOffset + 1} bytes.");
+
+            PlcException ReadFailed(string reason) =>
+                new PlcException(ErrorCode.ReadData, $"Reading the PLC status failed with {reason}.");
+
+            byte ByteAt(int offset) => offset < s7data.Length ? s7data[offset] : throw NotEnoughBytes();
+
+            var messageType = ByteAt(1);
+
+            // A PLC that rejects the request may reply with an acknowledgement instead of user data,
+            // with the error class and code in the header.
+            if (messageType == s7MessageTypeAck || messageType == s7MessageTypeAckData)
+                throw ReadFailed($"error class 0x{ByteAt(headerErrorClassOffset):X2} and error code 0x{ByteAt(headerErrorCodeOffset):X2}");
+
+            if (messageType != s7MessageTypeUserData)
+                throw ReadFailed($"unexpected message type 0x{messageType:X2}");
+
+            var pduErr = (ByteAt(PduErrOffset) << 8) | ByteAt(PduErrOffset + 1);
+            if (pduErr != 0)
+                throw ReadFailed($"error code 0x{pduErr:X4}");
+
+            var returnCode = ByteAt(UserDataResultOffset);
+            if (returnCode != 0xff)
+                throw ReadFailed($"return code 0x{returnCode:X2}");
+
+            return (byte) (ByteAt(statusOffset) & 0x0f);
+        }
     }
 }

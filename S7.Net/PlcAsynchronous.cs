@@ -347,12 +347,17 @@ namespace S7.Net
         /// <param name="cancellationToken">The token to monitor for cancellation requests. The default value is None.
         /// Please note that cancellation is advisory/cooperative and will not lead to immediate cancellation in all cases.</param>
         /// <returns>A task that represents the asynchronous operation, with it's result set to the current PLC status on completion.</returns>
+        /// <exception cref="PlcException">The PLC is not connected (<see cref="ErrorCode.ConnectionError"/>); the PLC
+        /// rejected the request or replied with an unexpected message type (<see cref="ErrorCode.ReadData"/>); or the
+        /// response is too short to contain the status (<see cref="ErrorCode.WrongNumberReceivedBytes"/>). Errors of the
+        /// connection itself, such as an <see cref="System.IO.IOException"/>, are passed on unchanged.</exception>
+        /// <exception cref="OperationCanceledException">The operation was canceled through <paramref name="cancellationToken"/>.</exception>
         public async Task<byte> ReadStatusAsync(CancellationToken cancellationToken = default)
         {
             var dataToSend = BuildSzlReadRequestPackage(0x0424, 0);
             var s7data = await RequestTsduAsync(dataToSend, cancellationToken);
 
-            return (byte) (s7data[37] & 0x0f);
+            return ParseStatusReadResponse(s7data);
         }
 
         /// <summary>
