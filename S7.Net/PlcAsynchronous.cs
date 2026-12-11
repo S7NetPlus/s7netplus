@@ -356,38 +356,48 @@ namespace S7.Net
         }
 
         /// <summary>
-        /// Write a number of bytes from a DB starting from a specified index. This handles more than 200 bytes with multiple requests.
-        /// If the write was not successful, check LastErrorCode or LastErrorString.
+        /// Write a number of bytes from a DB starting from a specified index. Data that does not fit into a single
+        /// request is written with several requests of up to <see cref="MaxPDUSize"/> - 28 bytes each.
         /// </summary>
         /// <param name="dataType">Data type of the memory area, can be DB, Timer, Counter, Merker(Memory), Input, Output.</param>
         /// <param name="db">Address of the memory area (if you want to read DB1, this is set to 1). This must be set also for other memory area types: counters, timers,etc.</param>
         /// <param name="startByteAdr">Start byte address. If you want to write DB1.DBW200, this is 200.</param>
-        /// <param name="value">Bytes to write. If more than 200, multiple requests will be made.</param>
+        /// <param name="value">Bytes to write.</param>
         /// <param name="cancellationToken">The token to monitor for cancellation requests. The default value is None.
         /// Please note that cancellation is advisory/cooperative and will not lead to immediate cancellation in all cases.</param>
         /// <returns>A task that represents the asynchronous write operation.</returns>
+        /// <exception cref="PlcException">The PLC is not connected, the connection failed or the PLC rejected the write
+        /// (<see cref="ErrorCode.WriteData"/>). If the data was split into several requests, the requests before the
+        /// failed one have been written.</exception>
+        /// <exception cref="OperationCanceledException">The operation was canceled through <paramref name="cancellationToken"/>.</exception>
         public Task WriteBytesAsync(DataType dataType, int db, int startByteAdr, byte[] value, CancellationToken cancellationToken = default)
         {
             return WriteBytesAsync(dataType, db, startByteAdr, value.AsMemory(), cancellationToken);
         }
 
         /// <summary>
-        /// Write a number of bytes from a DB starting from a specified index. This handles more than 200 bytes with multiple requests.
-        /// If the write was not successful, check LastErrorCode or LastErrorString.
+        /// Write a number of bytes from a DB starting from a specified index. Data that does not fit into a single
+        /// request is written with several requests of up to <see cref="MaxPDUSize"/> - 28 bytes each.
         /// </summary>
         /// <param name="dataType">Data type of the memory area, can be DB, Timer, Counter, Merker(Memory), Input, Output.</param>
         /// <param name="db">Address of the memory area (if you want to read DB1, this is set to 1). This must be set also for other memory area types: counters, timers,etc.</param>
         /// <param name="startByteAdr">Start byte address. If you want to write DB1.DBW200, this is 200.</param>
-        /// <param name="value">Bytes to write. If more than 200, multiple requests will be made.</param>
+        /// <param name="value">Bytes to write.</param>
         /// <param name="cancellationToken">The token to monitor for cancellation requests. The default value is None.
         /// Please note that cancellation is advisory/cooperative and will not lead to immediate cancellation in all cases.</param>
         /// <returns>A task that represents the asynchronous write operation.</returns>
+        /// <exception cref="PlcException">The PLC is not connected, the connection failed or the PLC rejected the write
+        /// (<see cref="ErrorCode.WriteData"/>). If the data was split into several requests, the requests before the
+        /// failed one have been written.</exception>
+        /// <exception cref="OperationCanceledException">The operation was canceled through <paramref name="cancellationToken"/>.</exception>
         public async Task WriteBytesAsync(DataType dataType, int db, int startByteAdr, ReadOnlyMemory<byte> value, CancellationToken cancellationToken = default)
         {
             int localIndex = 0;
             while (value.Length > 0)
             {
-                var maxToWrite = (int)Math.Min(value.Length, MaxPDUSize - 35);
+                // The S7 PDU of a write request adds 28 bytes to the data: S7 header (10), parameter (14)
+                // and data item header (4). TPKT (4) and COTP (3) do not count towards the PDU size.
+                var maxToWrite = (int)Math.Min(value.Length, MaxPDUSize - 28);
                 await WriteBytesWithASingleRequestAsync(dataType, db, startByteAdr + localIndex, value.Slice(0, maxToWrite), cancellationToken).ConfigureAwait(false);
                 value = value.Slice(maxToWrite);
                 localIndex += maxToWrite;
@@ -440,7 +450,7 @@ namespace S7.Net
         /// <param name="dataType">Data type of the memory area, can be DB, Timer, Counter, Merker(Memory), Input, Output.</param>
         /// <param name="db">Address of the memory area (if you want to read DB1, this is set to 1). This must be set also for other memory area types: counters, timers,etc.</param>
         /// <param name="startByteAdr">Start byte address. If you want to read DB1.DBW200, this is 200.</param>
-        /// <param name="value">Bytes to write. The lenght of this parameter can't be higher than 200. If you need more, use recursion.</param>
+        /// <param name="value">The value to write. If its bytes do not fit into a single request, several requests are made.</param>
         /// <param name="bitAdr">The address of the bit. (0-7)</param>
         /// <param name="cancellationToken">The token to monitor for cancellation requests. The default value is None.
         /// Please note that cancellation is advisory/cooperative and will not lead to immediate cancellation in all cases.</param>
@@ -543,12 +553,12 @@ namespace S7.Net
         }
 
         /// <summary>
-        /// Writes up to 200 bytes to the PLC. You must specify the memory area type, memory are address, byte start address and bytes count.
+        /// Writes the bytes with a single request. The caller splits larger data into chunks that fit into one request.
         /// </summary>
         /// <param name="dataType">Data type of the memory area, can be DB, Timer, Counter, Merker(Memory), Input, Output.</param>
         /// <param name="db">Address of the memory area (if you want to read DB1, this is set to 1). This must be set also for other memory area types: counters, timers,etc.</param>
         /// <param name="startByteAdr">Start byte address. If you want to read DB1.DBW200, this is 200.</param>
-        /// <param name="value">Bytes to write. The lenght of this parameter can't be higher than 200. If you need more, use recursion.</param>
+        /// <param name="value">Bytes to write, at most <see cref="MaxPDUSize"/> - 28.</param>
         /// <param name="cancellationToken">A cancellation token that can be used to cancel the asynchronous operation.</param>
         /// <returns>A task that represents the asynchronous write operation.</returns>
         private async Task WriteBytesWithASingleRequestAsync(DataType dataType, int db, int startByteAdr, ReadOnlyMemory<byte> value, CancellationToken cancellationToken)

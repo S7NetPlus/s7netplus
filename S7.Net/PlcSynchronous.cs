@@ -185,35 +185,40 @@ namespace S7.Net
         }
 
         /// <summary>
-        /// Write a number of bytes from a DB starting from a specified index. This handles more than 200 bytes with multiple requests.
-        /// If the write was not successful, check LastErrorCode or LastErrorString.
+        /// Write a number of bytes from a DB starting from a specified index. Data that does not fit into a single
+        /// request is written with several requests of up to <see cref="MaxPDUSize"/> - 28 bytes each.
         /// </summary>
         /// <param name="dataType">Data type of the memory area, can be DB, Timer, Counter, Merker(Memory), Input, Output.</param>
         /// <param name="db">Address of the memory area (if you want to read DB1, this is set to 1). This must be set also for other memory area types: counters, timers,etc.</param>
         /// <param name="startByteAdr">Start byte address. If you want to write DB1.DBW200, this is 200.</param>
-        /// <param name="value">Bytes to write. If more than 200, multiple requests will be made.</param>
+        /// <param name="value">Bytes to write.</param>
+        /// <exception cref="PlcException">The PLC is not connected, the connection failed or the PLC rejected the write
+        /// (<see cref="ErrorCode.WriteData"/>). If the data was split into several requests, the requests before the
+        /// failed one have been written.</exception>
         public void WriteBytes(DataType dataType, int db, int startByteAdr, byte[] value)
         {
             WriteBytes(dataType, db, startByteAdr, value.AsSpan());
         }
 
         /// <summary>
-        /// Write a number of bytes from a DB starting from a specified index. This handles more than 200 bytes with multiple requests.
-        /// If the write was not successful, check LastErrorCode or LastErrorString.
+        /// Write a number of bytes from a DB starting from a specified index. Data that does not fit into a single
+        /// request is written with several requests of up to <see cref="MaxPDUSize"/> - 28 bytes each.
         /// </summary>
         /// <param name="dataType">Data type of the memory area, can be DB, Timer, Counter, Merker(Memory), Input, Output.</param>
         /// <param name="db">Address of the memory area (if you want to read DB1, this is set to 1). This must be set also for other memory area types: counters, timers,etc.</param>
         /// <param name="startByteAdr">Start byte address. If you want to write DB1.DBW200, this is 200.</param>
-        /// <param name="value">Bytes to write. If more than 200, multiple requests will be made.</param>
+        /// <param name="value">Bytes to write.</param>
+        /// <exception cref="PlcException">The PLC is not connected, the connection failed or the PLC rejected the write
+        /// (<see cref="ErrorCode.WriteData"/>). If the data was split into several requests, the requests before the
+        /// failed one have been written.</exception>
         public void WriteBytes(DataType dataType, int db, int startByteAdr, ReadOnlySpan<byte> value)
         {
             int localIndex = 0;
             while (value.Length > 0)
             {
-                //TODO: Figure out how to use MaxPDUSize here
-                //Snap7 seems to choke on PDU sizes above 256 even if snap7
-                //replies with bigger PDU size in connection setup.
-                var maxToWrite = Math.Min(value.Length, MaxPDUSize - 28);//TODO tested only when the MaxPDUSize is 480
+                // The S7 PDU of a write request adds 28 bytes to the data: S7 header (10), parameter (14)
+                // and data item header (4). TPKT (4) and COTP (3) do not count towards the PDU size.
+                var maxToWrite = Math.Min(value.Length, MaxPDUSize - 28);
                 WriteBytesWithASingleRequest(dataType, db, startByteAdr + localIndex, value.Slice(0, maxToWrite));
                 value = value.Slice(maxToWrite);
                 localIndex += maxToWrite;
@@ -255,12 +260,11 @@ namespace S7.Net
         /// <summary>
         /// Takes in input an object and tries to parse it to an array of values. This can be used to write many data, all of the same type.
         /// You must specify the memory area type, memory are address, byte start address and bytes count.
-        /// If the read was not successful, check LastErrorCode or LastErrorString.
         /// </summary>
         /// <param name="dataType">Data type of the memory area, can be DB, Timer, Counter, Merker(Memory), Input, Output.</param>
         /// <param name="db">Address of the memory area (if you want to read DB1, this is set to 1). This must be set also for other memory area types: counters, timers,etc.</param>
         /// <param name="startByteAdr">Start byte address. If you want to read DB1.DBW200, this is 200.</param>
-        /// <param name="value">Bytes to write. The lenght of this parameter can't be higher than 200. If you need more, use recursion.</param>
+        /// <param name="value">The value to write. If its bytes do not fit into a single request, several requests are made.</param>
         /// <param name="bitAdr">The address of the bit. (0-7)</param>
         public void Write(DataType dataType, int db, int startByteAdr, object value, int bitAdr = -1)
         {
